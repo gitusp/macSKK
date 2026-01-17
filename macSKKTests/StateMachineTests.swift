@@ -2283,6 +2283,36 @@ final class StateMachineTests: XCTestCase {
         wait(for: [expectation], timeout: 1.0)
     }
     
+    @MainActor func testHandleComposingSuccesiveAbbrevSpace() {
+        Global.dictionary.setEntries(["n": [Word("美")]])
+
+        let stateMachine = StateMachine(initialState: IMEState(inputMode: .hiragana))
+        let expectation = XCTestExpectation()
+        stateMachine.inputMethodEvent.collect(12).sink { events in
+            XCTAssertEqual(events[0], .modeChanged(.direct))
+            XCTAssertEqual(events[1], .markedText(MarkedText([.markerCompose])))
+            XCTAssertEqual(events[2], .markedText(MarkedText([.markerCompose, .plain("n")])))
+            XCTAssertEqual(events[3], .markedText(MarkedText([.markerSelect, .emphasized("美")])))
+            XCTAssertEqual(events[4], .fixedText("美"))
+            XCTAssertEqual(events[5], .modeChanged(.hiragana))
+            XCTAssertEqual(events[6], .modeChanged(.direct))
+            XCTAssertEqual(events[7], .markedText(MarkedText([.markerCompose])))
+            XCTAssertEqual(events[8], .markedText(MarkedText([.markerCompose, .plain("n")])))
+            XCTAssertEqual(events[9], .markedText(MarkedText([.markerSelect, .emphasized("美")])))
+            XCTAssertEqual(events[10], .fixedText("美"))
+            XCTAssertEqual(events[11], .modeChanged(.hiragana))
+            expectation.fulfill()
+        }.store(in: &cancellables)
+        XCTAssertTrue(stateMachine.handle(printableKeyEventAction(character: "/")))
+        XCTAssertTrue(stateMachine.handle(printableKeyEventAction(character: "n")))
+        XCTAssertTrue(stateMachine.handle(printableKeyEventAction(character: " ")))
+        XCTAssertTrue(stateMachine.handle(printableKeyEventAction(character: "/")))
+        XCTAssertTrue(stateMachine.handle(printableKeyEventAction(character: "n")))
+        XCTAssertTrue(stateMachine.handle(printableKeyEventAction(character: " ")))
+        XCTAssertTrue(stateMachine.handle(enterAction))
+        wait(for: [expectation], timeout: 1.0)
+    }
+    
     @MainActor func testHandleComposingCtrlY() {
         let stateMachine = StateMachine(initialState: IMEState(inputMode: .hiragana))
         let expectation = XCTestExpectation()
